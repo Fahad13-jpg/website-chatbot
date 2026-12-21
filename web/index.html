@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website chatbot demo</title>
+<meta name="description" content="Enter a website and talk to a chatbot that has read it. It answers customers, collects their details and books appointments.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700;800&display=swap">
+<style>
+  :root {
+    color-scheme: light dark;
+    --field: light-dark(#ffb9d2, #4a1039); --on: light-dark(#43082f, #ffe9f2);
+    --bg: light-dark(#fff, #161014); --ink: light-dark(#24131d, #f6ecf2); --soft: light-dark(#685560, #bcaab5);
+    --brand: light-dark(#5b1647, #ff9cc2); --on-brand: light-dark(#fff, #3a0729);
+    --card: light-dark(#fff, #231a20); --line: light-dark(#e6d9e0, #443540); --good: light-dark(#d9f3df, #1d4229);
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 Gabarito, system-ui, "Segoe UI", sans-serif; overflow-x: clip; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid #3d8bfd; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .band { padding: clamp(28px, 4vw, 60px) max(5vw, 18px, calc((100vw - 1240px) / 2)); }
+
+  .hero { background: var(--field); color: var(--on); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px clamp(28px, 4vw, 64px); align-items: center; }
+  h1 { margin: 0; font-weight: 800; font-size: clamp(2.3rem, 4.5vw, 3.6rem); line-height: 1.02; letter-spacing: -.015em; text-wrap: balance; }
+  .hero p { margin: 18px 0 0; font-size: 1.18rem; max-width: 40ch; }
+  form { margin-top: 26px; }
+  label { display: block; margin-bottom: 8px; font-weight: 600; }
+  .go { display: flex; gap: 6px; padding: 6px; background: var(--card); color: var(--ink); border-radius: 16px; max-width: 480px; }
+  .go:focus-within { outline: 3px solid var(--on); outline-offset: 2px; }
+  .go input { flex: 1; height: 50px; padding: 0 14px; border: 0; background: none; outline: 0; }
+  .go button { padding: 0 22px; border: 0; border-radius: 11px; background: var(--brand); color: var(--on-brand); font-weight: 700; }
+  .go button:disabled { opacity: .6; cursor: wait; }
+  #status { min-height: 1.5em; margin-top: 12px; font-size: 1rem; font-weight: 500; }
+  #back { padding: 0; min-height: 44px; border: 0; background: none; text-decoration: underline; font-weight: 600; }
+
+  .browser { height: 640px; display: flex; flex-direction: column; background: #fff; color: #24131d; border-radius: 16px; overflow: hidden; box-shadow: 0 28px 60px rgb(67 8 47 / .32); position: relative; }
+  .bar { flex: none; display: flex; align-items: center; gap: 14px; padding: 11px 16px; background: #43082f; }
+  .bar i { width: 34px; height: 11px; flex: none; background: radial-gradient(circle at 5.500px, #ff8ab5 5px, #0000 5.500px) 0 0 / 11.300px 11px; }
+  .bar span { flex: 1; padding: 5px 14px; border-radius: 20px; background: #67204f; color: #fff; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stage { flex: 1; position: relative; overflow: hidden; }
+  #shop { position: absolute; inset: 0; width: 142.857%; height: 142.857%; border: 0; transform: scale(.7); transform-origin: 0 0; }
+  .learned { position: absolute; inset: 0; padding: 24px; overflow-y: auto; background: #fff6fa; }
+  .learned h2 { margin: 0 0 4px; font-size: 1.7rem; line-height: 1.1; }
+  .learned p { margin: 0 0 12px; font-size: 1rem; max-width: 34ch; color: #685560; }
+  .learned ol { margin: 0; padding: 0; list-style: none; max-width: calc(100% - 392px); }
+  .learned li { padding: 9px 0; border-top: 1px solid #ecd3df; font-size: 1rem; line-height: 1.3; }
+  #chat { position: absolute; right: 16px; bottom: 16px; width: 366px; height: calc(100% - 32px); border: 0; border-radius: 18px; background: #fff; box-shadow: 0 14px 44px rgb(67 8 47 / .34); }
+
+  h2 { margin: 0 0 10px; font-size: clamp(1.7rem, 3vw, 2.3rem); font-weight: 700; line-height: 1.1; text-wrap: balance; }
+  .two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 26px clamp(28px, 4vw, 64px); }
+  .two p { margin: 0 0 12px; max-width: 48ch; color: var(--soft); }
+  .inbox { display: grid; gap: 10px; align-content: start; }
+  .inbox div { padding: 16px 20px; border-radius: 14px; background: var(--good); display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 2px 18px; overflow-wrap: anywhere; }
+  .inbox strong { font-size: 1.1rem; }
+  .inbox .empty { display: block; background: none; border: 2px dashed var(--line); color: var(--soft); padding: 34px 24px; }
+
+  .add { background: var(--brand); color: var(--on-brand); }
+  .code { display: flex; align-items: stretch; gap: 8px; margin-top: 16px; }
+  pre { flex: 1; margin: 0; padding: 16px 18px; overflow-x: auto; border-radius: 12px; background: #24131d; color: #ffd6e5; font: 15px/1.5 ui-monospace, Consolas, monospace; }
+  .code button { padding: 0 22px; min-height: 48px; border: 0; border-radius: 12px; background: var(--field); color: var(--on); font-weight: 700; }
+  dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 26px 44px; }
+  dt { font-weight: 700; font-size: 1.2rem; }
+  dd { margin: 4px 0 0; color: var(--soft); max-width: 44ch; }
+  footer { color: var(--soft); font-size: .97rem; border-top: 1px solid var(--line); }
+  footer p { margin: 0; max-width: 85ch; }
+
+  @media (max-width: 1080px) { .learned ol { display: none; } }
+  @media (max-width: 900px) { .hero, .two { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) {
+    .browser { height: 600px; }
+    #shop, .learned { display: none; }
+    #chat { inset: 0; width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+    .code { flex-direction: column; }
+    .inbox div { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<section class="band hero">
+  <div>
+    <h1>Meet the chatbot that has already read your website</h1>
+    <p>It answers customers from your own pages, takes their details and books appointments, day and night.</p>
+    <form id="form">
+      <label for="url">Try it on your own website</label>
+      <div class="go"><input id="url" name="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="yourbusiness.com" required><button id="read">Read it</button></div>
+      <p id="status" role="status"></p>
+      <button id="back" type="button" hidden>Back to the example clinic</button>
+    </form>
+  </div>
+  <div class="browser">
+    <div class="bar"><i></i><span id="address">harbourstreet.example (a made-up clinic)</span></div>
+    <div class="stage">
+      <iframe id="shop" src="/demo/index.html" title="Example clinic website" tabindex="-1"></iframe>
+      <div class="learned" id="learned" hidden><h2 id="who"></h2><p id="count"></p><ol id="pages"></ol></div>
+      <iframe id="chat" src="/chat?site=demo&amp;color=%230f4c55" title="Chatbot"></iframe>
+    </div>
+  </div>
+</section>
+
+<section class="band two">
+  <div>
+    <h2>What lands on your desk</h2>
+    <p>Book a visit or leave your details in the chat, and see what the business receives.</p>
+    <p>It can go straight to a Google Sheet, an email or your customer system through Make, Zapier or n8n.</p>
+  </div>
+  <div class="inbox" id="inbox"><div class="empty">Nothing yet. Ask the chatbot: "Can I book for tomorrow?" You can use a made-up name and email.</div></div>
+</section>
+
+<section class="band add">
+  <h2>One line adds it to your website</h2>
+  <div class="code"><pre id="snippet"></pre><button id="copy" type="button">Copy</button></div>
+</section>
+
+<section class="band">
+  <dl>
+    <div><dt>It answers from your pages</dt><dd>Every answer is looked up first and links to the page. When your website does not say, it offers to ask your team.</dd></div>
+    <div><dt>It cannot double book</dt><dd>The booking system, not the AI, decides which times are free. A visit is confirmed only after it is saved.</dd></div>
+    <div><dt>It speaks your customer's language</dt><dd>A customer can write in Spanish or Arabic and get the answer in that language, from the same pages.</dd></div>
+    <div><dt>It keeps working</dt><dd>If the main AI service is down or reaches its limit, a second one takes over in the same conversation.</dd></div>
+  </dl>
+</section>
+
+<footer class="band"><p>This is a demonstration on free servers, so please do not enter private details. It reads up to 12 public pages of a website, and only if that website allows robots. Example bookings use sample opening hours. Bots made here for other websites are demos and are not connected with those businesses. <a href="https://github.com/Fahad13-jpg/website-chatbot">Source code</a></p></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+let shown = "demo";
+
+function snippet(site) {
+  $("snippet").textContent = `<script src="${location.origin}/widget.js"\n        data-site="${site}"><\/script>`;
+}
+
+function show(site) {
+  const demo = site.id === "demo";
+  shown = site.id;
+  $("shop").hidden = !demo;
+  $("learned").hidden = $("back").hidden = demo;
+  $("address").textContent = demo ? "harbourstreet.example (a made-up clinic)" : site.id;
+  if (!demo) {
+    $("who").textContent = site.name;
+    $("count").textContent = `The chatbot has read ${site.pages.length} ${site.pages.length === 1 ? "page" : "pages"}:`;
+    $("pages").replaceChildren(...site.pages.map(page => make("li", page.title)));
+  }
+  $("chat").src = `/chat?site=${encodeURIComponent(site.id)}&color=${encodeURIComponent(demo ? "#0f4c55" : "#5b1647")}`;
+  snippet(demo ? "https://your-website.com" : site.id);
+}
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  if ($("read").disabled) return;
+  $("read").disabled = true;
+  $("status").textContent = "Reading your pages. This takes up to a minute…";
+  try {
+    const response = await fetch("/api/learn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: $("url").value }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Please enter a website address.");
+    try { sessionStorage.setItem(`site:${data.id}`, JSON.stringify(data)); } catch {}
+    show(data);
+    $("status").textContent = `Done. Ask the chatbot anything about ${data.name}.`;
+    if (matchMedia("(max-width: 900px)").matches) $("chat").scrollIntoView({ block: "center" });
+  } catch (error) {
+    $("status").textContent = error instanceof SyntaxError || error instanceof TypeError ? "The server took too long. Please try again." : error.message;
+  }
+  $("read").disabled = false;
+};
+$("back").onclick = () => { $("status").textContent = ""; show({ id: "demo" }); };
+
+addEventListener("message", ({ origin, source, data }) => {
+  if (origin !== location.origin || source !== $("chat").contentWindow || data?.from !== "chatbot") return;
+  const { kind, name, contact, need, day, time } = data.event, card = document.createElement("div");
+  card.append(make("strong", kind === "appointment" ? "New booking" : "New lead"), make("strong", kind === "appointment" ? `${day} at ${time}` : name));
+  for (const [label, value] of [["Name", name], ["Contact", contact], ["About", need]]) card.append(make("span", label), make("span", value));
+  $("inbox").querySelector(".empty")?.remove();
+  $("inbox").prepend(card);
+});
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("snippet").textContent); $("copy").textContent = "Copied"; }
+  catch { getSelection().selectAllChildren($("snippet")); $("copy").textContent = "Press Ctrl+C"; }
+  setTimeout(() => { $("copy").textContent = "Copy"; }, 2000);
+};
+snippet("https://your-website.com");
+}
+</script>
+</body>
+</html>

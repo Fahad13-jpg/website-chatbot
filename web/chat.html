@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&display=swap">
+<style>
+  :root { color-scheme: light dark; --brand: #5b1647; --card: light-dark(#fff, #1b171a); --ink: light-dark(#211a1f, #f3edf1); --soft: light-dark(#665b63, #b8abb4); --fill: light-dark(#f3eff2, #2e272c); --line: light-dark(#e3dbe0, #453b42); --good: light-dark(#d9f3df, #1d4229); }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; background: var(--card); color: var(--ink); font: 16px/1.45 Gabarito, system-ui, "Segoe UI", sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #3d8bfd; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  header { display: flex; align-items: center; gap: 12px; padding: 13px 16px; background: var(--brand); color: #fff; }
+  header svg { flex: none; width: 38px; height: 38px; }
+  header strong { display: block; font-size: 1.08rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header div { flex: 1; }
+  header span { font-size: .9rem; }
+  header button { min-height: 40px; padding: 4px 12px; border: 1px solid #ffffff80; border-radius: 10px; background: none; }
+  main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .turn { max-width: 86%; padding: 10px 14px; border-radius: 16px; background: var(--fill); white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .turn.visitor { align-self: flex-end; background: var(--brand); color: #fff; border-radius: 16px 16px 4px 16px; }
+  .from { margin: -4px 0 4px 4px; font-size: .875rem; color: var(--soft); }
+  .from a { color: inherit; }
+  .done { align-self: stretch; padding: 11px 14px; border-radius: 12px; background: var(--good); font-weight: 600; }
+  .error { align-self: stretch; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; }
+  .ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ideas button { min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 22px; background: none; text-align: left; }
+  .ideas button:hover { background: var(--fill); }
+  .wait { display: flex; gap: 5px; padding: 16px; }
+  .wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--soft); animation: hop 1s infinite; }
+  .wait i:nth-child(2) { animation-delay: .15s; } .wait i:nth-child(3) { animation-delay: .3s; }
+  @keyframes hop { 30% { transform: translateY(-5px); } }
+  @media (prefers-reduced-motion: reduce) { .wait i { animation: none; } }
+  form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+  textarea { flex: 1; height: 48px; padding: 11px 14px; resize: none; border: 1.5px solid var(--line); border-radius: 14px; background: none; }
+  form button { min-width: 74px; border: 0; border-radius: 14px; background: var(--brand); color: #fff; font-weight: 700; }
+  form button:disabled { opacity: .55; cursor: wait; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="19" fill="#fff"/><path d="M9 12h20v13H18l-6 5v-5H9Z" fill="var(--brand)"/><circle cx="15" cy="18.500" r="1.800" fill="#fff"/><circle cx="23" cy="18.500" r="1.800" fill="#fff"/></svg>
+  <div><strong id="name">Chat with us</strong><span>AI assistant</span></div>
+  <button id="again" type="button">New chat</button>
+</header>
+<main id="log" aria-live="polite"></main>
+<form id="form"><textarea id="text" maxlength="1000" placeholder="Type your question" aria-label="Your message"></textarea><button id="send">Send</button></form>
+<script>
+{
+const $ = id => document.getElementById(id), query = new URLSearchParams(location.search);
+const site = query.get("site") || "demo", KEY = `chat:${site}`;
+if (/^#[0-9a-f]{6}$/i.test(query.get("color") || "")) document.documentElement.style.setProperty("--brand", query.get("color"));
+let info = { name: "", questions: [] }, items = [], busy = false;
+const read = key => { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } };
+const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(items)); } catch {} };
+
+// Everything is added as text, never as HTML.
+const make = (tag, text, name) => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
+const safe = url => /^(https?:\/\/|\/[^/])/i.test(url);
+
+function eventLine(event) {
+  if (event.kind !== "appointment") return `Details sent to the team: ${event.name}, ${event.contact}`;
+  const [y, m, d] = event.day.split("-").map(Number);
+  return `Booked: ${new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${event.time}`;
+}
+
+function draw() {
+  const log = $("log");
+  log.replaceChildren(make("div", info.name ? `Hi! I can answer questions about ${info.name}, book an appointment or pass a message to the team.` : "Hi! Ask me anything, or leave a message for the team.", "turn"));
+  for (const item of items) {
+    log.append(make("div", item.text, `turn ${item.role}`));
+    const links = (item.sources || []).filter(source => safe(source.url));
+    if (links.length) {
+      const line = make("div", "From: ", "from");
+      links.slice(0, 2).forEach((source, i) => {
+        const link = make("a", source.title.split(" | ")[0]);
+        link.href = source.url; link.target = "_blank"; link.rel = "noopener";
+        line.append(i ? ", " : "", link);
+      });
+      log.append(line);
+    }
+    for (const event of item.events || []) log.append(make("div", eventLine(event), "done"));
+  }
+  if (!items.length && info.questions.length) {
+    const ideas = make("div", "", "ideas");
+    ideas.append(...info.questions.map(text => { const b = make("button", text); b.type = "button"; b.onclick = () => ask(text); return b; }));
+    log.append(ideas);
+  }
+  if (busy) { const wait = make("div", "", "turn wait"); wait.setAttribute("aria-label", "Writing"); wait.append(make("i"), make("i"), make("i")); log.append(wait); }
+  log.scrollTop = items.length ? log.scrollHeight : 0;
+}
+
+async function ask(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  items.push({ role: "visitor", text });
+  $("text").value = "";
+  busy = true; $("send").disabled = true; draw();
+  let problem = "";
+  try {
+    const messages = items.slice(-15).map(({ role, text }) => ({ role, text: text.slice(0, 1500) }));
+    const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ site, messages }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "That message could not be sent.");
+    items.push({ role: "bot", text: data.answer, sources: data.sources, events: data.events });
+    // Only our own page hears about it, not other websites that show this chat.
+    for (const event of data.events) parent.postMessage({ from: "chatbot", event }, location.origin);
+    save();
+  } catch (error) {
+    items.pop(); $("text").value = text;
+    problem = error instanceof TypeError ? "The connection was lost. Please try again." : error.message;
+  }
+  busy = false; $("send").disabled = false; draw();
+  if (problem) { $("log").append(make("div", problem, "error")); $("log").scrollTop = $("log").scrollHeight; }
+  else if (!matchMedia("(pointer: coarse)").matches) $("text").focus();
+}
+
+$("form").onsubmit = event => { event.preventDefault(); ask($("text").value); };
+$("text").onkeydown = event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); ask($("text").value); } };
+$("again").onclick = () => { if (busy) return; items = []; save(); draw(); };
+
+items = read(KEY) || [];
+draw();
+const known = read(`site:${site}`);
+const show = found => { info = found; $("name").textContent = found.name; draw(); };
+if (known) show(known);
+else fetch(`/api/site?url=${encodeURIComponent(site)}`).then(r => r.ok ? r.json() : null).then(found => found && show(found)).catch(() => {});
+}
+</script>
+</body>
+</html>
